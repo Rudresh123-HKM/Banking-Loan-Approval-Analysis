@@ -1,0 +1,145 @@
+COPY loan_approval (
+    application_id,
+    age,
+    gender,
+    marital_status,
+    education_level,
+    employment_status,
+    job_experience_years,
+    annual_income,
+    monthly_income,
+    credit_score,
+    credit_history_years,
+    existing_loans,
+    late_payments_last_2_years,
+    loan_amount,
+    loan_term_months,
+    loan_purpose,
+    interest_rate,
+    debt_to_income_ratio,
+    savings_balance,
+    checking_balance,
+    total_assets,
+    total_liabilities,
+    monthly_debt_payment,
+    property_ownership,
+    residential_status,
+    dependents,
+    co_applicant,
+    collateral,
+    application_channel,
+    region,
+    bank_account_age_years,
+    previous_loan_status,
+    risk_score,
+    default_risk,
+    approved_amount,
+    loan_approved
+)
+FROM 'D:\Data Analyst\Projects\6.Loan Approval Dataset 2026  Credit Risk & Bank A\loan_approval_dataset.csv'
+DELIMITER ','
+CSV HEADER;
+
+--1. Total Loan Applications
+SELECT COUNT(*) AS total_applications
+FROM loan_approval;
+
+--2.Regional Approval Performance
+select region, count(case when loan_approved = 'Approved' then 1 end) as total_loan_approved, count(*) as total_application,
+round(100*count(case when loan_approved = 'Approved' then 1 end)/count(*),2) as approval_rate
+from loan_approval
+group by region;
+
+--3. Loan Approval Rate
+SELECT ROUND(
+       100.0 *
+       SUM(CASE WHEN loan_approved='Approved' THEN 1 ELSE 0 END)
+       / COUNT(*),2) AS approval_rate
+FROM loan_approval;
+
+--4. Most Common Loan Purpose
+SELECT loan_purpose,
+       COUNT(*) AS applications
+FROM loan_approval
+GROUP BY loan_purpose
+ORDER BY applications DESC;
+
+--5. Strong Profiles but Rejected
+SELECT application_id,
+       annual_income,
+       credit_score
+FROM loan_approval
+WHERE credit_score > 750
+AND annual_income > 100000
+AND loan_approved='Rejected';
+
+--6. Income Category Analysis
+SELECT
+CASE
+WHEN annual_income < 50000 THEN 'Low Income'
+WHEN annual_income < 100000 THEN 'Medium Income'
+ELSE 'High Income'
+END AS income_group,
+COUNT(*) applications
+FROM loan_approval
+GROUP BY income_group;
+
+--7. Rank Applicants by Credit Score
+SELECT application_id,
+       credit_score,
+       DENSE_RANK()
+       OVER(ORDER BY credit_score DESC) rank_no
+FROM loan_approval;
+
+--8. Top 3 Applicants per Region
+WITH ranked_applicants AS
+(
+SELECT application_id,
+       region,
+       credit_score,
+       DENSE_RANK() OVER
+       (
+       PARTITION BY region
+       ORDER BY credit_score DESC
+       ) rank_no
+FROM loan_approval
+)
+SELECT *
+FROM ranked_applicants
+WHERE rank_no <= 3;
+
+--9. Running Approved Loan Amount
+SELECT application_id,
+       approved_amount,
+       SUM(approved_amount)
+       OVER(ORDER BY application_id)
+       AS running_total
+FROM loan_approval;
+
+--10. Regional Contribution %
+SELECT region,
+       SUM(approved_amount) total_amount,
+       ROUND
+       (
+       100.0 * SUM(approved_amount)
+       /
+       SUM(SUM(approved_amount))
+       OVER(),
+       2
+       ) contribution_pct
+FROM loan_approval
+GROUP BY region;
+
+--11. Banking Executive KPI Dashboard Query
+SELECT
+COUNT(*) total_applications,
+SUM(CASE WHEN loan_approved='Approved' THEN 1 ELSE 0 END) total_approved,
+ROUND(AVG(credit_score),0) avg_credit_score,
+ROUND(AVG(risk_score),2) avg_risk_score,
+SUM(approved_amount) total_funding
+FROM loan_approval;
+
+
+
+
+
